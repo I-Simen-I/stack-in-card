@@ -19,7 +19,7 @@ Group several cards into one card on your [Home Assistant](https://www.home-assi
 - **Sections and masonry dashboards**: full width by default, and it fills the rows you give it
 - **Nothing cut off**: menus of the cards inside can reach outside the card, and pictures in its corners follow its rounded corners
 - **Visual editor** with Home Assistant's own card tabs, in your Home Assistant language
-- **Small**: about 8 KB, without dependencies
+- **Small**: about 7 KB, without dependencies
 
 ## Installation
 

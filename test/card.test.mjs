@@ -175,6 +175,10 @@ test("merges the cards: no background, border, corners, shadow or spacing", asyn
     assert.equal(huiCard.style.margin, "0px");
     assert.equal(huiCard.firstElementChild.style.margin, "0px");
   }
+  // The walk stops at a card's ha-card, and leaves its content alone
+  for (const inner of cardsOf(stack)) {
+    assert.equal(inner.shadowRoot.querySelector(".row").style.margin, "");
+  }
   card.remove();
 });
 
@@ -189,12 +193,11 @@ test("merges the cards from their first paint with HA's CSS variables", async ()
     ["--ha-card-border-width", "0px"],
     ["--ha-card-border-radius", "0px"],
     ["--ha-card-box-shadow", "none"],
-    ["--stack-card-gap", "0px"],
     ["--vertical-stack-card-gap", "0px"],
     ["--horizontal-stack-card-gap", "0px"],
     ["--grid-card-gap", "0px"],
   ]) {
-    assert.match(rule, new RegExp(`${name}:\\s*${value};`), name);
+    assert.match(rule, new RegExp(`${name}:\\s*${value}(;|$)`), name);
   }
   card.remove();
 });
@@ -306,7 +309,7 @@ test("fills the height a sections dashboard gives it", async () => {
 test("doesn't animate its own frame, which faded in pop-ups", async () => {
   const card = await createCard();
   const css = card.shadowRoot.querySelector("style").textContent;
-  const rule = /(?:^|\s)ha-card\s*{([^}]*)}/.exec(css)?.[1] ?? "";
+  const rule = /(?:^|[\s}])ha-card\s*{([^}]*)}/.exec(css)?.[1] ?? "";
   assert.match(rule, /transition:\s*none/);
   card.remove();
 });

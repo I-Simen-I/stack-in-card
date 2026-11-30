@@ -28,7 +28,9 @@ code itself is Claude's responsibility. Work like an owner:
   instead of writing a second version. If something almost fits, change it
   so it fits both uses.
 - Prefer less code: no options, abstractions or fallbacks the card doesn't
-  need. Small functions with names that say what they do; comments for why,
+  need. Keep the bundle small: strings ship as written (terser only
+  minifies code), so `STYLES` and the banner are compact CSS with the
+  comments in JavaScript, and repeated strings are shared. Small functions with names that say what they do; comments for why,
   not what.
 - Leave the code better than you found it. When a change makes code,
   options, tests or docs obsolete, remove them in the same change.
