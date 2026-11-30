@@ -216,6 +216,10 @@ frontend repo (`home-assistant/frontend`), especially
   `--ha-card-border-color`, `--ha-card-border-radius`,
   `--ha-card-box-shadow` and `--ha-card-backdrop-filter`
   (`src/components/ha-card.ts`), with `transition: all 0.3s ease-out`.
+  The card's own `ha-card` has `transition: none`: Bubble Card pop-ups show
+  the card before the theme's variables reach it (first frame: 3px border
+  in the text color, radius 0, no background), and the transition faded
+  that into the theme on every opening.
 - The card depends on this internal DOM. Changes in Home Assistant's frontend
   can break it without any change here; check the test environment against a
   new Home Assistant version when something looks off.

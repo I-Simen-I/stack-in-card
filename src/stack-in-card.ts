@@ -51,6 +51,10 @@ const STYLES = `
     display: flex;
     flex-direction: column;
     height: 100%;
+    /* ha-card animates every change over 0.3s. Pop-ups like Bubble Card's
+       can show the card before the theme's variables reach it, so the frame
+       faded from a thick default border to the theme's on every opening. */
+    transition: none;
   }
   .stack {
     display: flex;

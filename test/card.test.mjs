@@ -361,6 +361,14 @@ test("sizes cards in nested stacks, and leaves stacks without sizes alone", asyn
   card.remove();
 });
 
+test("doesn't animate its own frame, which faded in pop-ups", async () => {
+  const card = await createCard();
+  const css = card.shadowRoot.querySelector("style").textContent;
+  const rule = /(?:^|\s)ha-card\s*{([^}]*)}/.exec(css)?.[1] ?? "";
+  assert.match(rule, /transition:\s*none/);
+  card.remove();
+});
+
 test("merges cards that render late", async () => {
   const card = await createCard();
   const late = document.createElement("hui-card");
