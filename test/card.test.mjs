@@ -97,6 +97,11 @@ test("shows a weather card above three buttons in the card picker", () => {
   assert.match(buttons[1].icon, /^mdi:/);
 });
 
+test("is full width in sections dashboards, a quarter at the least", () => {
+  const card = document.createElement("stack-in-card");
+  assert.deepEqual(card.getGridOptions(), { columns: 12, min_columns: 3 });
+});
+
 test("rejects configs without cards or with an unknown mode", () => {
   const card = document.createElement("stack-in-card");
   assert.throws(
@@ -201,9 +206,6 @@ test("doesn't clip the cards inside, so their menus can reach outside", async ()
   card.remove();
 });
 
-// happy-dom may write a flex basis of 0 as 0px or 0%
-const normalizeFlex = (flex) => flex.replace(/ 0(px|%)$/, " 0");
-
 // The corners each card in a stack gets
 const radiusOf = (element) =>
   element.style.getPropertyValue("--ha-card-border-radius");
@@ -298,66 +300,6 @@ test("fills the height a sections dashboard gives it", async () => {
     ).exec(css)?.[1];
     assert.match(rule ?? "", /height:\s*100%/, selector);
   }
-  card.remove();
-});
-
-// The flex of each card in a stack: the card in a horizontal stack, its
-// hui-card in a vertical one
-const flexOf = (element) => element.style.getPropertyValue("flex");
-
-test("gives cards in a horizontal stack the width of their columns", async () => {
-  const card = await createCard({
-    mode: "horizontal",
-    cards: [
-      { type: "test", grid_options: { columns: 2 } },
-      { type: "test" },
-      { type: "test", grid_options: { columns: "full" } },
-    ],
-  });
-  const cards = cardsOf(stackOf(card));
-  assert.deepEqual(cards.map(flexOf).map(normalizeFlex), [
-    "2 2 0",
-    "1 1 0",
-    "1 1 0",
-  ]);
-  card.remove();
-});
-
-test("gives cards in a vertical stack the height of their rows", async () => {
-  const card = await createCard({
-    cards: [
-      { type: "test", grid_options: { rows: 2 } },
-      { type: "test" },
-      { type: "test", grid_options: { rows: 1 } },
-    ],
-  });
-  const huiCards = stackOf(card).cards;
-  assert.deepEqual(huiCards.map(flexOf).map(normalizeFlex), [
-    "2 2 0",
-    "0 0 auto",
-    "1 1 0",
-  ]);
-  assert.deepEqual(
-    cardsOf(stackOf(card)).map((inner) => inner.style.height),
-    ["100%", "", "100%"],
-  );
-  card.remove();
-});
-
-test("sizes cards in nested stacks, and leaves stacks without sizes alone", async () => {
-  const card = await createCard({
-    cards: [
-      CARDS[0],
-      {
-        type: "horizontal-stack",
-        cards: [{ type: "test", grid_options: { columns: 3 } }, CARDS[0]],
-      },
-    ],
-  });
-  const [plain, row] = stackOf(card).cards;
-  assert.equal(flexOf(plain), "", "the outer stack sets no sizes");
-  const rowCards = cardsOf(row.firstElementChild);
-  assert.deepEqual(rowCards.map(flexOf).map(normalizeFlex), ["3 3 0", "1 1 0"]);
   card.remove();
 });
 

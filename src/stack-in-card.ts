@@ -120,42 +120,6 @@ const STACK_LAYOUTS: Record<string, Mode> = {
   "hui-horizontal-stack-card": "horizontal",
 };
 
-// How much of a stack a card inside takes, from its own grid_options:
-// `columns` in a horizontal stack, `rows` in a vertical one, as relative
-// weights, like nested-lovelace-card. Anything but a positive number
-// ("full", "auto") counts as not set.
-const GRID_SIZE: Record<Mode, "columns" | "rows"> = {
-  horizontal: "columns",
-  vertical: "rows",
-};
-
-const sizeOf = (huiCard: Element, layout: Mode): number | undefined => {
-  const { config } = huiCard as { config?: LovelaceCardConfig };
-  const options = config?.grid_options as Record<string, unknown> | undefined;
-  const size = Number(options?.[GRID_SIZE[layout]]);
-  return size > 0 ? size : undefined;
-};
-
-// Gives a card in a stack its share. Horizontal: cards without `columns`
-// get 1, so they keep equal widths. Vertical: cards without `rows` keep
-// their own height, and the cards with `rows` share the rest and fill it.
-const setSize = (
-  huiCard: HTMLElement,
-  layout: Mode,
-  size: number | undefined,
-): void => {
-  const card = huiCard.firstElementChild as HTMLElement | null;
-  const share = (weight: number) => `${weight} ${weight} 0`;
-  if (layout === "horizontal") {
-    // hui-card is display: contents here, so the card is the flex item
-    if (card) card.style.flex = share(size ?? 1);
-    return;
-  }
-  huiCard.style.flex = size ? share(size) : "0 0 auto";
-  huiCard.style.minHeight = "0";
-  if (size && card) card.style.height = "100%";
-};
-
 const computeCardSize = (card: LovelaceCard): number | Promise<number> => {
   if (typeof card.getCardSize === "function") return card.getCardSize();
   if (customElements.get(card.localName)) return 1;
@@ -210,6 +174,13 @@ export class StackInCard extends HTMLElement {
         ? [{ type: "weather-forecast", entity: weather }, buttons]
         : [buttons],
     };
+  }
+
+  // Sections dashboards: full width by default, a quarter at the least,
+  // like vertical-stack-in-card. Rows are left to the default, which sizes
+  // the card to its content.
+  getGridOptions(): { columns: number; min_columns: number } {
+    return { columns: 12, min_columns: 3 };
   }
 
   set hass(hass: HomeAssistant) {
@@ -357,12 +328,7 @@ export class StackInCard extends HTMLElement {
     const children = Array.from(parent.children).filter(
       (child): child is HTMLElement => child instanceof HTMLElement,
     );
-    // Only when a card inside sets its size, so stacks without stay as
-    // Home Assistant lays them out
-    const sizes = layout ? children.map((child) => sizeOf(child, layout)) : [];
-    const sized = sizes.some((size) => size !== undefined);
     children.forEach((child, index) => {
-      if (layout && sized) setSize(child, layout, sizes[index]);
       const own = childCorners(corners, layout, index, children.length);
       child.style.margin = "0px";
       child.style.setProperty("--ha-card-border-radius", own.join(" "));

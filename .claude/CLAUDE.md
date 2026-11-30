@@ -143,15 +143,8 @@ Use these instead of doing the steps by hand; they hold the details.
 - The card fills the height a sections dashboard gives it: `:host`,
   `ha-card` and `.stack` are a `height: 100%` / flex column chain down to
   the stack. In masonry views the heights stay auto.
-- Sizes of the cards inside (issue #4): the walk reads each card's own
-  `grid_options` from its `hui-card`'s `config` (`sizeOf`) and sets flex
-  weights (`setSize`), as nested-lovelace-card does: `columns` in a
-  horizontal stack (on the card, since `hui-card` is `display: contents`
-  there; cards without get 1), `rows` in a vertical one (on the `hui-card`;
-  cards without get `0 0 auto`, sized cards get `height: 100%`). Only when
-  a card in that stack sets a size, so stacks without stay as HA lays them
-  out. Non-numbers ("full", "auto") count as not set. Same code for both
-  directions and nested stacks; grids are left alone.
+- `getGridOptions()` returns `{ columns: 12, min_columns: 3 }` (like
+  vertical-stack-in-card); rows are left to HA's default, the content.
 - A nested `stack-in-card` gets its `ha-card` merged like any card, and
   merges its own cards.
 - Cards inside are created and rendered by Home Assistant as usual, with
@@ -194,6 +187,14 @@ Use these instead of doing the steps by hand; they hold the details.
   `ha-form`; Lit was ~70% of the bundle (24 KB → 6 KB). simple-weather-card
   uses Lit because it renders far more. Add a dependency only when it saves
   more than it costs.
+- No sizes for the cards inside (2026-11-30): v1.1.0 read `columns`/`rows`
+  from their `grid_options` as flex weights (issue #4), and it was taken out
+  again. Heights only worked with a fixed height and gave two bugs at once
+  (#7 cards collapsing without one, #8 content not centered), and sizing is
+  layout, not merging: it made the card a copy of nested-lovelace-card.
+  `grid_options` on the cards inside are ignored; the README points to
+  nested-lovelace-card. For the same reason, no `horizontal: true` alias or
+  `styles` from vertical-stack-in-card; the README lists the changes.
 - No translation files of our own: the editor uses Home Assistant's
   translations, which cover every language. Add own translations only if
   the editor gets text HA has no string for.
@@ -242,8 +243,8 @@ frontend repo (`home-assistant/frontend`), especially
   cards draw) next to HA's vertical stack, and pictures at the top (no
   title) and bottom of a card: for
   clipped menus and the rounded corners.
-- Sections view (`type: sections`): widths from `columns`, heights from
-  `rows`, and a card filling its rows without sizes inside.
+- Sections view (`type: sections`): the default size, a card filling 4
+  rows, and issue #7's config (`grid_options` inside, ignored).
 - The demo has only outdoor sensors; `configuration.yaml` adds template
   sensors `sensor.indoor_temperature` and `sensor.indoor_humidity` (fixed
   values) for the living room card.
