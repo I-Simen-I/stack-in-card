@@ -63,7 +63,10 @@ const defineFakeCards = () => {
     class extends HTMLElement {
       constructor() {
         super();
-        this.attachShadow({ mode: "open" }).innerHTML = "<ha-card></ha-card>";
+        // Its content has an id the walk looks for in stacks, which it
+        // must leave alone in a card
+        this.attachShadow({ mode: "open" }).innerHTML =
+          '<ha-card><div id="card"><div class="row"></div></div></ha-card>';
       }
 
       setConfig(config) {
@@ -92,13 +95,8 @@ const defineFakeCards = () => {
     "hui-card",
     class extends HTMLElement {
       set config(config) {
-        this._config = config;
         this._element = createCardElement(config);
         this.appendChild(this._element);
-      }
-
-      get config() {
-        return this._config;
       }
 
       set hass(hass) {

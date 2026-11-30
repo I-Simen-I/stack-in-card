@@ -41,44 +41,32 @@ const afterUpdate = async (element: Element): Promise<void> => {
 // own ha-card. That ha-card doesn't clip (no overflow: hidden), so menus of
 // the cards inside can reach outside it; _styleTree gives the cards in its
 // corners its rounded corners instead.
-const STYLES = `
-  /* Fill the height a sections dashboard gives the card (its rows) */
-  :host {
-    display: block;
-    height: 100%;
-  }
-  ha-card {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-  .stack {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    --ha-card-background: transparent;
-    --ha-card-border-width: 0px;
-    --ha-card-border-radius: 0px;
-    --ha-card-box-shadow: none;
-    --stack-card-gap: 0px;
-    --vertical-stack-card-gap: 0px;
-    --horizontal-stack-card-gap: 0px;
-    --grid-card-gap: 0px;
-  }
-  .stack > * {
-    flex: 1;
-    min-height: 0;
-  }
-`;
+//
+// Written compact, since everything in the string ends up in the bundle.
+const STYLES =
+  // Fill the height a sections dashboard gives the card (its rows)
+  ":host{display:block;height:100%}" +
+  // ha-card animates every change over 0.3s. Pop-ups like Bubble Card's can
+  // show the card before the theme's variables reach it, so the frame faded
+  // from a thick default border to the theme's on every opening.
+  "ha-card{display:flex;flex-direction:column;height:100%;transition:none}" +
+  ".stack{display:flex;flex:1;flex-direction:column;min-height:0;" +
+  "--ha-card-background:transparent;--ha-card-border-width:0px;" +
+  "--ha-card-border-radius:0px;--ha-card-box-shadow:none;" +
+  // HA's stacks and grid read these before the general --stack-card-gap
+  "--vertical-stack-card-gap:0px;--horizontal-stack-card-gap:0px;" +
+  "--grid-card-gap:0px}" +
+  ".stack>*{flex:1;min-height:0}";
 
 const mergeHaCard = (card: HTMLElement): void => {
-  card.style.background = "transparent";
-  // Cards have a border since Home Assistant 2022.11
-  card.style.border = "none";
-  // The corners _styleTree gives the card, or none
-  card.style.borderRadius = "var(--ha-card-border-radius, 0px)";
-  card.style.boxShadow = "none";
+  Object.assign(card.style, {
+    background: "transparent",
+    // Cards have a border since Home Assistant 2022.11
+    border: "none",
+    // The corners _styleTree gives the card, or none
+    borderRadius: "var(--ha-card-border-radius, 0px)",
+    boxShadow: "none",
+  });
 };
 
 // Radius of each corner: top left, top right, bottom right, bottom left
@@ -88,68 +76,32 @@ const SQUARE = "0px";
 
 const NO_CORNERS: Corners = [SQUARE, SQUARE, SQUARE, SQUARE];
 
-// The corners of a stack that the card at `index` touches
+// The end of a stack each corner (top left, top right, bottom right, bottom
+// left) is at
+const CORNER_ENDS: Record<Mode, ("first" | "last")[]> = {
+  vertical: ["first", "first", "last", "last"],
+  horizontal: ["first", "last", "last", "first"],
+};
+
+// The corners of a stack that the card at `index` touches. In grids,
+// unknown containers and wrappers like hui-card, only a single card fills
+// the corners.
 const childCorners = (
   corners: Corners,
   layout: Mode | undefined,
   index: number,
   count: number,
 ): Corners => {
-  const first = index === 0;
-  const last = index === count - 1;
-  const [tl, tr, br, bl] = corners;
-  const pick = (corner: string, touches: boolean) =>
-    touches ? corner : SQUARE;
-  if (layout === "vertical") {
-    return [pick(tl, first), pick(tr, first), pick(br, last), pick(bl, last)];
-  }
-  if (layout === "horizontal") {
-    return [pick(tl, first), pick(tr, last), pick(br, last), pick(bl, first)];
-  }
-  // Grids, unknown containers and wrappers like hui-card: only a single
-  // card fills the corners
-  return count === 1 ? corners : NO_CORNERS;
+  if (!layout) return count === 1 ? corners : NO_CORNERS;
+  const at = { first: index === 0, last: index === count - 1 };
+  return corners.map((radius, corner) =>
+    at[CORNER_ENDS[layout][corner]] ? radius : SQUARE,
+  ) as Corners;
 };
 
 const STACK_LAYOUTS: Record<string, Mode> = {
   "hui-vertical-stack-card": "vertical",
   "hui-horizontal-stack-card": "horizontal",
-};
-
-// How much of a stack a card inside takes, from its own grid_options:
-// `columns` in a horizontal stack, `rows` in a vertical one, as relative
-// weights, like nested-lovelace-card. Anything but a positive number
-// ("full", "auto") counts as not set.
-const GRID_SIZE: Record<Mode, "columns" | "rows"> = {
-  horizontal: "columns",
-  vertical: "rows",
-};
-
-const sizeOf = (huiCard: Element, layout: Mode): number | undefined => {
-  const { config } = huiCard as { config?: LovelaceCardConfig };
-  const options = config?.grid_options as Record<string, unknown> | undefined;
-  const size = Number(options?.[GRID_SIZE[layout]]);
-  return size > 0 ? size : undefined;
-};
-
-// Gives a card in a stack its share. Horizontal: cards without `columns`
-// get 1, so they keep equal widths. Vertical: cards without `rows` keep
-// their own height, and the cards with `rows` share the rest and fill it.
-const setSize = (
-  huiCard: HTMLElement,
-  layout: Mode,
-  size: number | undefined,
-): void => {
-  const card = huiCard.firstElementChild as HTMLElement | null;
-  const share = (weight: number) => `${weight} ${weight} 0`;
-  if (layout === "horizontal") {
-    // hui-card is display: contents here, so the card is the flex item
-    if (card) card.style.flex = share(size ?? 1);
-    return;
-  }
-  huiCard.style.flex = size ? share(size) : "0 0 auto";
-  huiCard.style.minHeight = "0";
-  if (size && card) card.style.height = "100%";
 };
 
 const computeCardSize = (card: LovelaceCard): number | Promise<number> => {
@@ -195,17 +147,23 @@ export class StackInCard extends HTMLElement {
     const switches = candidates.filter((id) => /^(light|switch)\./.test(id));
     const buttons = {
       type: "horizontal-stack",
-      cards: STUB_ICONS.map((icon, i) =>
-        switches[i]
-          ? { type: "button", entity: switches[i] }
-          : { type: "button", icon },
-      ),
+      cards: STUB_ICONS.map((icon, i) => ({
+        type: "button",
+        ...(switches[i] ? { entity: switches[i] } : { icon }),
+      })),
     };
     return {
       cards: weather
         ? [{ type: "weather-forecast", entity: weather }, buttons]
         : [buttons],
     };
+  }
+
+  // Sections dashboards: full width by default, a quarter at the least,
+  // like vertical-stack-in-card. Rows are left to the default, which sizes
+  // the card to its content.
+  getGridOptions(): { columns: number; min_columns: number } {
+    return { columns: 12, min_columns: 3 };
   }
 
   set hass(hass: HomeAssistant) {
@@ -299,14 +257,13 @@ export class StackInCard extends HTMLElement {
     const haCard = this.shadowRoot?.querySelector("ha-card");
     if (!haCard?.isConnected) return NO_CORNERS;
     const style = getComputedStyle(haCard);
-    const radius = (corner: string) => style.getPropertyValue(corner) || SQUARE;
-    const top = !haCard.hasAttribute("header");
-    return [
-      top ? radius("border-top-left-radius") : SQUARE,
-      top ? radius("border-top-right-radius") : SQUARE,
-      radius("border-bottom-right-radius"),
-      radius("border-bottom-left-radius"),
-    ];
+    const titled = haCard.hasAttribute("header");
+    return ["top-left", "top-right", "bottom-right", "bottom-left"].map(
+      (corner, index) => {
+        const radius = style.getPropertyValue(`border-${corner}-radius`);
+        return (titled && index < 2) || !radius ? SQUARE : radius;
+      },
+    ) as Corners;
   }
 
   // Walks down through stacks and other cards that hold cards, and merges
@@ -322,27 +279,20 @@ export class StackInCard extends HTMLElement {
   private async _styleTree(element: Element, corners: Corners): Promise<void> {
     await afterUpdate(element);
     const shadow = element.shadowRoot;
-
-    if (shadow) {
-      // Also a nested stack-in-card, which merges its own cards
-      const haCard = shadow.querySelector<HTMLElement>("ha-card");
-      if (haCard) {
-        mergeHaCard(haCard);
-        return;
-      }
-      const container =
-        shadow.getElementById("root") ?? shadow.getElementById("card");
-      if (!container) return;
-      // Stacks space their cards with `gap` since Home Assistant 2024.3
-      container.style.gap = "0";
-      this._styleChildren(container, corners, STACK_LAYOUTS[element.localName]);
-      return;
-    }
+    const haCard = (shadow ?? element).querySelector<HTMLElement>("ha-card");
+    if (haCard) mergeHaCard(haCard);
 
     // A wrapper like hui-card: its card fills the same corners
-    const haCard = element.querySelector<HTMLElement>("ha-card");
-    if (haCard) mergeHaCard(haCard);
-    this._styleChildren(element, corners);
+    if (!shadow) return this._styleChildren(element, corners);
+    // A card, also a nested stack-in-card, which merges its own cards
+    if (haCard) return;
+    // A stack, or another card that holds cards
+    const container =
+      shadow.getElementById("root") ?? shadow.getElementById("card");
+    if (!container) return;
+    // Stacks space their cards with `gap` since Home Assistant 2024.3
+    container.style.gap = "0";
+    this._styleChildren(container, corners, STACK_LAYOUTS[element.localName]);
   }
 
   private _styleChildren(
@@ -353,12 +303,7 @@ export class StackInCard extends HTMLElement {
     const children = Array.from(parent.children).filter(
       (child): child is HTMLElement => child instanceof HTMLElement,
     );
-    // Only when a card inside sets its size, so stacks without stay as
-    // Home Assistant lays them out
-    const sizes = layout ? children.map((child) => sizeOf(child, layout)) : [];
-    const sized = sizes.some((size) => size !== undefined);
     children.forEach((child, index) => {
-      if (layout && sized) setSize(child, layout, sizes[index]);
       const own = childCorners(corners, layout, index, children.length);
       child.style.margin = "0px";
       child.style.setProperty("--ha-card-border-radius", own.join(" "));
@@ -377,8 +322,11 @@ window.customCards.push({
   description: "Group several cards into one card, without borders",
 });
 
+// The version banner, as in simple-weather-card: a name and a version badge
+const BADGE =
+  "color:#fff;font-family:DejaVu Sans,Verdana,Geneva,sans-serif;text-shadow:0 1px 0 rgba(1,1,1,0.3)";
 console.info(
   `%c Stack In Card %c ${__VERSION__} `,
-  "background-color: #555;color: #fff;padding: 3px 2px 3px 3px;border-radius: 14px 0 0 14px;font-family: DejaVu Sans,Verdana,Geneva,sans-serif;text-shadow: 0 1px 0 rgba(1, 1, 1, 0.3)",
-  "background-color: #e68a00;color: #fff;padding: 3px 3px 3px 2px;border-radius: 0 14px 14px 0;font-family: DejaVu Sans,Verdana,Geneva,sans-serif;text-shadow: 0 1px 0 rgba(1, 1, 1, 0.3)",
+  `background-color:#555;padding:3px 2px 3px 3px;border-radius:14px 0 0 14px;${BADGE}`,
+  `background-color:#e68a00;padding:3px 3px 3px 2px;border-radius:0 14px 14px 0;${BADGE}`,
 );

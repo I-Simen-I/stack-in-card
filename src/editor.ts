@@ -18,15 +18,9 @@ type Translate = (key: string) => string;
 // Labels from Home Assistant's own translations, so the editor speaks every
 // language Home Assistant does. English if a key is missing.
 const LABELS: Record<string, [key: string, english: string]> = {
-  mode: ["ui.panel.lovelace.editor.edit_view.type", "Layout"],
-  vertical: [
-    "ui.panel.lovelace.editor.card.vertical-stack.name",
-    "Vertical stack",
-  ],
-  horizontal: [
-    "ui.panel.lovelace.editor.card.horizontal-stack.name",
-    "Horizontal stack",
-  ],
+  mode: ["edit_view.type", "Layout"],
+  vertical: ["card.vertical-stack.name", "Vertical stack"],
+  horizontal: ["card.horizontal-stack.name", "Horizontal stack"],
 };
 
 // Home Assistant's editor for its stacks: tabs per card, add, move, copy,
@@ -179,7 +173,7 @@ export class StackInCardEditor extends HTMLElement {
 
   private _t = (name: string): string => {
     const [key, english] = LABELS[name];
-    return this._hass?.localize?.(key) || english;
+    return this._hass?.localize?.(`ui.panel.lovelace.editor.${key}`) || english;
   };
 
   private _computeLabel = (schema: { name: string }): string =>
